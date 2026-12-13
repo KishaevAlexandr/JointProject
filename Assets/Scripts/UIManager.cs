@@ -14,6 +14,9 @@ public class UIManager : MonoBehaviour
     public TextMeshProUGUI textCenterMessage;
     public TextMeshProUGUI textShield;
 
+    [Header("Стартовый экран")]
+    public GameObject startPanel;
+
     [Header("Магазин (Панель)")]
     public GameObject shopPanel;
     public TextMeshProUGUI shopTitle;
@@ -34,7 +37,6 @@ public class UIManager : MonoBehaviour
 
     void Start()
     {
-        // Новые методы поиска для Unity 6
         playerCart = FindFirstObjectByType<Cart>();
         playerShield = FindFirstObjectByType<ShieldController>();
 
@@ -42,13 +44,14 @@ public class UIManager : MonoBehaviour
         if (winPanel != null) winPanel.SetActive(false);
         if (losePanel != null) losePanel.SetActive(false);
         if (textCenterMessage != null) textCenterMessage.gameObject.SetActive(false);
+
     }
 
     void Update()
     {
         if (GameManager.Instance == null) return;
 
-        // --- Обновление HUD (Монеты, Вес, Таймер) ---
+        // --- Обновление HUD ---
         if (playerCart != null)
         {
             if (textCoins != null) textCoins.text = "Монеты: " + playerCart.totalCoins;
@@ -97,6 +100,18 @@ public class UIManager : MonoBehaviour
         }
     }
 
+    // --- Методы для Стартового Экрана ---
+    public void ShowStartScreen()
+    {
+        if (startPanel != null) startPanel.SetActive(true);
+    }
+
+    public void OnStartGameClicked()
+    {
+        if (startPanel != null) startPanel.SetActive(false);
+        if (GameManager.Instance != null) GameManager.Instance.StartGame();
+    }
+
     // --- Методы для GameManager ---
     public void UpdateRoundText(int round)
     {
@@ -120,7 +135,8 @@ public class UIManager : MonoBehaviour
         {
             textCenterMessage.text = message;
             textCenterMessage.gameObject.SetActive(true);
-            yield return new WaitForSeconds(duration);
+            // Используем Realtime, чтобы сообщение исчезало даже если игра на паузе
+            yield return new WaitForSecondsRealtime(duration);
             textCenterMessage.gameObject.SetActive(false);
         }
     }
@@ -142,7 +158,6 @@ public class UIManager : MonoBehaviour
         if (shieldLevelText != null) shieldLevelText.text = $"Щит (Ур. {UpgradeManager.Instance.shieldLevel}/3)";
         if (capacityLevelText != null) capacityLevelText.text = $"Вместимость (Ур. {UpgradeManager.Instance.capacityLevel}/3)";
 
-        // Блокируем кнопки, если максимум или нет денег
         if (shieldButton != null)
         {
             bool canBuyShield = UpgradeManager.Instance.shieldLevel < 3 && playerCart.totalCoins >= UpgradeManager.Instance.shieldPrice;
@@ -169,7 +184,7 @@ public class UIManager : MonoBehaviour
     public void OnContinueClicked()
     {
         if (shopPanel != null) shopPanel.SetActive(false);
-        GameManager.Instance.ContinueToNextRound();
+        if (GameManager.Instance != null) GameManager.Instance.ContinueToNextRound();
     }
 
     // --- ЭКРАНЫ ПОБЕДЫ/ПОРАЖЕНИЯ ---
@@ -186,6 +201,7 @@ public class UIManager : MonoBehaviour
 
     public void OnRestartClicked()
     {
+        // Перезагружаем текущую сцену (сбрасывает всю игру)
         UnityEngine.SceneManagement.SceneManager.LoadScene(
             UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
     }

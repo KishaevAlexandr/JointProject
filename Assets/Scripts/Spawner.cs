@@ -9,13 +9,18 @@ public class Spawner : MonoBehaviour
     public Material blueMat;
 
     [Header("Ссылки на дорожки")]
-    public Transform laneGreen; // Передняя (куда падают ящики)
-    public Transform laneBlue;  // Задняя (на нее падают только бомбы)
+    public Transform laneGreen; // Передняя дорожка (для ящиков)
+    public Transform laneBlue;  // Задняя дорожка (для бомб)
 
-    [Header("Настройки")]
+    [Header("Настройки спавна")]
     public float boxSpawnInterval = 4f;
     public float bombSpawnInterval = 8f;
     public float spawnHeightY = 25f;
+    public float bombStartDelay = 5f;
+
+    [Header("Зона появления (отступ от краев)")]
+    [Tooltip("Чем больше значение, тем меньше зона спавна (ближе к центру)")]
+    public float spawnPadding = 2f;
 
     private float boxTimer = 0f;
     private float bombTimer = 0f;
@@ -23,9 +28,16 @@ public class Spawner : MonoBehaviour
 
     void Update()
     {
+        // ГЛАВНАЯ ПРОВЕРКА: Если игра на паузе, в магазине или еще не началась — не спавним
+        if (GameManager.Instance == null) return;
+        if (!GameManager.Instance.isGameStarted || !GameManager.Instance.isRoundActive || GameManager.Instance.isInShop)
+        {
+            return;
+        }
+
         roundTimer += Time.deltaTime;
 
-        // Спавн ящиков
+        // 1. Спавн ящиков
         boxTimer += Time.deltaTime;
         if (boxTimer >= boxSpawnInterval)
         {
@@ -33,8 +45,8 @@ public class Spawner : MonoBehaviour
             boxTimer = 0f;
         }
 
-        // Спавн бомб (начинается через 5 секунд после старта)
-        if (roundTimer > 5f)
+        // 2. Спавн бомб (начинается через 5 секунд после старта раунда)
+        if (roundTimer > bombStartDelay)
         {
             bombTimer += Time.deltaTime;
             if (bombTimer >= bombSpawnInterval)
@@ -47,37 +59,61 @@ public class Spawner : MonoBehaviour
 
     void SpawnBox()
     {
-        // Ящики ВСЕГДА падают на переднюю дорожку (laneGreen)
-        Transform lane = laneGreen;
+        BoxColor randomColor = (BoxColor)Random.Range(0, 2);
+        BoxSize randomSize = (BoxSize)Random.Range(0, 3);
 
-        // Случайная позиция по X
-        float halfLength = lane.localScale.x * 0.5f;
-        float x = Random.Range(lane.position.x - halfLength + 0.5f, lane.position.x + halfLength - 0.5f);
+        // ЯЩИКИ ВСЕГДА ПАДАЮТ НА ПЕРЕДНЮЮ ДОРОЖКУ (laneGreen)
+        Transform spawnLane = laneGreen;
 
-        Vector3 pos = new Vector3(x, spawnHeightY, lane.position.z);
+        // Вычисляем зону спавна с учетом отступа
+        float halfLength = spawnLane.localScale.x * 0.5f;
+        float minX = spawnLane.position.x - halfLength + spawnPadding;
+        float maxX = spawnLane.position.x + halfLength - spawnPadding;
 
-        // Создаем ящик
+        // Защита от ошибки, если отступ больше половины длины дорожки
+        if (minX >= maxX)
+        {
+            minX = spawnLane.position.x - halfLength + 0.5f;
+            maxX = spawnLane.position.x + halfLength - 0.5f;
+        }
+
+        float x = Random.Range(minX, maxX);
+        Vector3 pos = new Vector3(x, spawnHeightY, spawnLane.position.z);
+
         GameObject box = Instantiate(boxPrefab, pos, Quaternion.identity);
-
-        // Настраиваем данные ящика
         var data = box.GetComponent<BoxData>();
-        data.size = (BoxSize)Random.Range(0, 3);   // Случайный размер
-        data.color = (BoxColor)Random.Range(0, 2); // Случайный цвет
+
+        data.size = randomSize;
+        data.color = randomColor;
         data.ApplyVisuals(greenMat, blueMat);
     }
 
     void SpawnBomb()
     {
-        // Выбираем случайную дорожку (0 или 1)
+        // Бомбы падают на обе дорожки
         Transform lane = Random.Range(0, 2) == 0 ? laneGreen : laneBlue;
 
-        // Случайная позиция по X в пределах длины дорожки
         float halfLength = lane.localScale.x * 0.5f;
-        float x = Random.Range(lane.position.x - halfLength + 0.5f, lane.position.x + halfLength - 0.5f);
+        float minX = lane.position.x - halfLength + spawnPadding;
+        float maxX = lane.position.x + halfLength - spawnPadding;
 
-        // Спавним бомбу высоко над выбранной дорожкой
+        if (minX >= maxX)
+        {
+            minX = lane.position.x - halfLength + 0.5f;
+            maxX = lane.position.x + halfLength - 0.5f;
+        }
+
+        float x = Random.Range(minX, maxX);
         Vector3 pos = new Vector3(x, spawnHeightY, lane.position.z);
 
         Instantiate(bombPrefab, pos, Quaternion.identity);
+    }
+
+    // Метод для сброса таймеров при старте нового раунда (если нужно)
+    public void ResetTimers()
+    {
+        boxTimer = 0f;
+        bombTimer = 0f;
+        roundTimer = 0f;
     }
 }

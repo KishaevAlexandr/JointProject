@@ -16,7 +16,8 @@ public class GameManager : MonoBehaviour
     public int currentRound = 1;
     public int bombHits = 0;
     public bool isRoundActive = false;
-    public bool isInShop = false; // Флаг для паузы
+    public bool isInShop = false;
+    public bool isGameStarted = false; // <-- НОВЫЙ ФЛАГ: игра еще не началась
 
     private Cart playerCart;
     private ShieldController playerShield;
@@ -32,16 +33,17 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
-        playerCart = FindObjectOfType<Cart>();
-        playerShield = FindObjectOfType<ShieldController>();
-        spawner = FindObjectOfType<Spawner>();
+        playerCart = FindFirstObjectByType<Cart>();
+        playerShield = FindFirstObjectByType<ShieldController>();
+        spawner = FindFirstObjectByType<Spawner>();
 
-        StartRound();
+        if (uiManager != null) uiManager.ShowStartScreen(); // <-- ЭТО ВКЛЮЧАЕТ ПАНЕЛЬ
     }
 
     void Update()
     {
-        if (!isRoundActive || isInShop) return;
+        // Если игра не началась или пауза - не тикаем таймер
+        if (!isGameStarted || !isRoundActive || isInShop) return;
 
         currentTime -= Time.deltaTime;
 
@@ -49,6 +51,13 @@ public class GameManager : MonoBehaviour
         {
             EndRound();
         }
+    }
+
+    public void StartGame()
+    {
+        isGameStarted = true;
+        currentRound = 1;
+        StartRound();
     }
 
     public void StartRound()
@@ -68,7 +77,7 @@ public class GameManager : MonoBehaviour
         // Настраиваем частоту бомб в зависимости от уровня
         if (spawner != null)
         {
-            float bombInterval = 8f; // Уровень 1
+            float bombInterval = 8f;
             if (currentRound == 2 || currentRound == 3) bombInterval = 7f;
             else if (currentRound == 4) bombInterval = 6f;
             else if (currentRound == 5) bombInterval = 5f;
@@ -108,27 +117,17 @@ public class GameManager : MonoBehaviour
     {
         if (currentRound >= 5)
         {
-            ShowMessage("ПОБЕДА В ИГРЕ!", 5f);
-            // Здесь можно показать экран победы с кнопкой перезапуска
+            if (uiManager != null) uiManager.ShowWinScreen();
             return;
         }
 
-        // Открываем магазин
         isInShop = true;
         if (uiManager != null) uiManager.OpenShop(currentRound);
     }
 
-    // Вызывается кнопкой "Продолжить" в магазине
     public void ContinueToNextRound()
     {
         isInShop = false;
-        currentRound++;
-        StartRound();
-    }
-
-    IEnumerator WaitForShopAndStartNextRound()
-    {
-        yield return new WaitForSeconds(5f); // Время на магазин
         currentRound++;
         StartRound();
     }
@@ -137,11 +136,10 @@ public class GameManager : MonoBehaviour
     {
         isRoundActive = false;
 
-        // Обнуляем прогресс (улучшения и монеты)
         if (UpgradeManager.Instance != null) UpgradeManager.Instance.ResetUpgrades(playerCart);
         if (playerCart != null) playerCart.totalCoins = 0;
 
-        ShowMessage($"ПОРАЖЕНИЕ: {reason}", 5f);
+        if (uiManager != null) uiManager.ShowLoseScreen(reason);
     }
 
     public void ShowMessage(string message, float duration)
