@@ -2,26 +2,39 @@ using UnityEngine;
 
 public class Bomb : MonoBehaviour
 {
-    void OnTriggerEnter(Collider other)
+    private bool hasExploded = false;
+
+    void Update()
     {
-        // Если бомба коснулась игрока
-        if (other.CompareTag("Player"))
+        // Если бомба уже взорвалась, ничего не делаем
+        if (hasExploded || transform.parent != null) return;
+
+        // Ищем игрока на сцене
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+
+        if (player != null)
         {
-            // Ищем скрипт тележки на игроке
-            Cart cart = other.GetComponent<Cart>();
+            Cart cart = player.GetComponent<Cart>();
 
             if (cart != null)
             {
-                // Уничтожаем весь груз в тележке
-                cart.ClearCart();
-                Debug.Log("Бомба попала! Груз уничтожен.");
+                // Проверяем расстояние по X и Y (игнорируем Z)
+                float distX = Mathf.Abs(transform.position.x - player.transform.position.x);
+                float distY = Mathf.Abs(transform.position.y - player.transform.position.y);
 
-                // (Опционально) Здесь можно добавить эффект взрыва, звук или 
-                // засчитывание попадания для системы поражения (3 бомбы = проигрыш)
+                // Если бомба пролетает над тележкой (по X и Y близко)
+                if (distX < 1.2f && distY < 1.5f)
+                {
+                    hasExploded = true;
+
+                    // Уничтожаем груз
+                    cart.ClearCart();
+                    Debug.Log("Бомба попала! Груз уничтожен.");
+
+                    // Уничтожаем саму бомбу
+                    Destroy(gameObject);
+                }
             }
-
-            // Уничтожаем саму бомбу после столкновения
-            Destroy(gameObject);
         }
     }
 }

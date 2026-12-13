@@ -4,17 +4,17 @@ public class Spawner : MonoBehaviour
 {
     [Header("Префабы и Материалы")]
     public GameObject boxPrefab;
-    public GameObject bombPrefab; // Добавили бомбу
+    public GameObject bombPrefab;
     public Material greenMat;
     public Material blueMat;
 
     [Header("Ссылки на дорожки")]
-    public Transform laneGreen;
-    public Transform laneBlue;
+    public Transform laneGreen; // Передняя (куда падают ящики)
+    public Transform laneBlue;  // Задняя (на нее падают только бомбы)
 
     [Header("Настройки")]
     public float boxSpawnInterval = 4f;
-    public float bombSpawnInterval = 8f; // Для 1 уровня - 8 секунд
+    public float bombSpawnInterval = 8f;
     public float spawnHeightY = 25f;
 
     private float boxTimer = 0f;
@@ -29,7 +29,7 @@ public class Spawner : MonoBehaviour
         boxTimer += Time.deltaTime;
         if (boxTimer >= boxSpawnInterval)
         {
-            SpawnObject(boxPrefab, true);
+            SpawnBox();
             boxTimer = 0f;
         }
 
@@ -39,28 +39,45 @@ public class Spawner : MonoBehaviour
             bombTimer += Time.deltaTime;
             if (bombTimer >= bombSpawnInterval)
             {
-                SpawnObject(bombPrefab, false);
+                SpawnBomb();
                 bombTimer = 0f;
             }
         }
     }
 
-    void SpawnObject(GameObject prefab, bool isBox)
+    void SpawnBox()
     {
-        Transform lane = Random.Range(0, 2) == 0 ? laneGreen : laneBlue;
+        // Ящики ВСЕГДА падают на переднюю дорожку (laneGreen)
+        Transform lane = laneGreen;
 
+        // Случайная позиция по X
         float halfLength = lane.localScale.x * 0.5f;
         float x = Random.Range(lane.position.x - halfLength + 0.5f, lane.position.x + halfLength - 0.5f);
 
         Vector3 pos = new Vector3(x, spawnHeightY, lane.position.z);
-        GameObject obj = Instantiate(prefab, pos, Quaternion.identity);
 
-        if (isBox)
-        {
-            var data = obj.GetComponent<BoxData>();
-            data.size = (BoxSize)Random.Range(0, 3);
-            data.color = (BoxColor)Random.Range(0, 2);
-            data.ApplyVisuals(greenMat, blueMat);
-        }
+        // Создаем ящик
+        GameObject box = Instantiate(boxPrefab, pos, Quaternion.identity);
+
+        // Настраиваем данные ящика
+        var data = box.GetComponent<BoxData>();
+        data.size = (BoxSize)Random.Range(0, 3);   // Случайный размер
+        data.color = (BoxColor)Random.Range(0, 2); // Случайный цвет
+        data.ApplyVisuals(greenMat, blueMat);
+    }
+
+    void SpawnBomb()
+    {
+        // Выбираем случайную дорожку (0 или 1)
+        Transform lane = Random.Range(0, 2) == 0 ? laneGreen : laneBlue;
+
+        // Случайная позиция по X в пределах длины дорожки
+        float halfLength = lane.localScale.x * 0.5f;
+        float x = Random.Range(lane.position.x - halfLength + 0.5f, lane.position.x + halfLength - 0.5f);
+
+        // Спавним бомбу высоко над выбранной дорожкой
+        Vector3 pos = new Vector3(x, spawnHeightY, lane.position.z);
+
+        Instantiate(bombPrefab, pos, Quaternion.identity);
     }
 }

@@ -11,6 +11,7 @@ public class Cart : MonoBehaviour
 
     void Update()
     {
+        // Сдача груза по пробелу
         if (Input.GetKeyDown(KeyCode.Space))
         {
             SubmitBoxes();
@@ -19,9 +20,13 @@ public class Cart : MonoBehaviour
 
     public void AddBox(BoxData box)
     {
+        // Защита от дублей (если ящик уже добавлен)
+        if (collectedBoxes.Contains(box)) return;
+
+        // Проверка на перегруз
         if (currentWeight + box.Weight > maxCapacity)
         {
-            Debug.Log("ПЕРЕГРУЗ!");
+            Debug.Log("ПЕРЕГРУЗ! Груз уничтожен.");
             ClearCart();
             return;
         }
@@ -29,17 +34,19 @@ public class Cart : MonoBehaviour
         currentWeight += box.Weight;
         collectedBoxes.Add(box);
 
-        // 1. Отключаем падение
-        box.GetComponent<FallingObject>().enabled = false;
+        // 1. Отключаем падение ящика
+        var fallScript = box.GetComponent<FallingObject>();
+        if (fallScript != null) fallScript.enabled = false;
 
-        // 2. Отключаем физику (коллайдер и Rigidbody, если есть), чтобы ящик не выталкивал тележку
-        box.GetComponent<Collider>().enabled = false;
-        Rigidbody rb = box.GetComponent<Rigidbody>();
+        // 2. Отключаем физику (если есть коллайдер или Rigidbody)
+        var col = box.GetComponent<Collider>();
+        if (col != null) col.enabled = false;
+
+        var rb = box.GetComponent<Rigidbody>();
         if (rb != null) rb.isKinematic = true;
 
-        // 3. Делаем ящик ребенком тележки и ставим его внутрь
+        // 3. Привязываем ящик к тележке и ставим его внутрь
         box.transform.SetParent(transform);
-        // Немного рандомим позицию внутри, чтобы ящики не стояли идеально друг в друге
         box.transform.localPosition = new Vector3(Random.Range(-0.4f, 0.4f), 0.5f, Random.Range(-0.4f, 0.4f));
     }
 
@@ -54,7 +61,7 @@ public class Cart : MonoBehaviour
         }
 
         totalCoins += earnedCoins;
-        Debug.Log($"Сдано ящиков: {collectedBoxes.Count}. Получено монет: {earnedCoins}");
+        Debug.Log($"Сдано: {collectedBoxes.Count}. Монет: {earnedCoins}");
 
         ClearCart();
     }
