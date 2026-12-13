@@ -4,25 +4,33 @@ using System.Collections;
 public class ShieldController : MonoBehaviour
 {
     [Header("Настройки щита")]
-    public int maxCharges = 2;          // 2 заряда за раунд
-    public float cooldownTime = 5f;     // Перезарядка 5 секунд
-    public GameObject shieldVisual;     // Ссылка на визуальный эффект (сфера вокруг игрока)
+    public int maxCharges = 1;          // ТЕПЕРЬ 1 ЗАРЯД ЗА РАУНД
+    public float cooldownTime = 5f;
 
-    private int currentCharges;
-    private float cooldownTimer = 0f;
-    private bool isShieldActive = false;
-    public bool IsActive() { return isShieldActive; }
+    public int CurrentCharges { get; private set; }
+    public float CooldownTimer { get; private set; } = 0f;
+    public bool IsShieldActive { get; private set; } = false;
+    public float ActiveTimeRemaining { get; private set; } = 0f;
+
     void Start()
     {
-        currentCharges = maxCharges;
-        if (shieldVisual != null) shieldVisual.SetActive(false);
+        CurrentCharges = maxCharges;
     }
 
     void Update()
     {
-        if (cooldownTimer > 0) cooldownTimer -= Time.deltaTime;
+        if (CooldownTimer > 0) CooldownTimer -= Time.deltaTime;
 
-        // Активация по нажатию (например, клавиша E)
+        if (IsShieldActive)
+        {
+            ActiveTimeRemaining -= Time.deltaTime;
+            if (ActiveTimeRemaining <= 0)
+            {
+                IsShieldActive = false;
+            }
+        }
+
+        // ПКМ управление (клавиша E)
         if (Input.GetKeyDown(KeyCode.E))
         {
             TryActivateShield();
@@ -31,11 +39,10 @@ public class ShieldController : MonoBehaviour
 
     public void TryActivateShield()
     {
-        if (isShieldActive) return;
-        if (currentCharges <= 0) return;
-        if (cooldownTimer > 0) return;
+        if (IsShieldActive) return;
+        if (CurrentCharges <= 0) return;
+        if (CooldownTimer > 0) return;
 
-        // Если улучшение не куплено (уровень 0), щит не работает
         if (UpgradeManager.Instance == null || UpgradeManager.Instance.shieldLevel == 0) return;
 
         StartCoroutine(ActivateShieldRoutine());
@@ -43,23 +50,22 @@ public class ShieldController : MonoBehaviour
 
     private IEnumerator ActivateShieldRoutine()
     {
-        isShieldActive = true;
-        currentCharges--;
-        cooldownTimer = cooldownTime;
+        IsShieldActive = true;
+        CurrentCharges--;
+        CooldownTimer = cooldownTime;
+        ActiveTimeRemaining = UpgradeManager.Instance.GetShieldDuration();
 
-        if (shieldVisual != null) shieldVisual.SetActive(true);
+        yield return new WaitForSeconds(ActiveTimeRemaining);
 
-        float duration = UpgradeManager.Instance.GetShieldDuration();
-        yield return new WaitForSeconds(duration);
-
-        if (shieldVisual != null) shieldVisual.SetActive(false);
-        isShieldActive = false;
+        IsShieldActive = false;
     }
 
-    // Сброс зарядов в начале нового раунда
     public void ResetShield()
     {
-        currentCharges = maxCharges;
-        cooldownTimer = 0;
+        CurrentCharges = maxCharges;
+        CooldownTimer = 0;
+        IsShieldActive = false;
     }
+
+    public bool IsActive() { return IsShieldActive; }
 }
