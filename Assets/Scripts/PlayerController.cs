@@ -10,45 +10,57 @@ public class PlayerController : MonoBehaviour
     public float greenLaneZ = 0f;
     public float blueLaneZ = 4f;
 
-    // 0 = на зеленой, 1 = на синей
     public int CurrentLane { get; private set; } = 0;
+
+    private float moveInput = 0f; // Текущее направление движения по X
 
     void Start()
     {
-        // Стартуем на зеленой
         transform.position = new Vector3(transform.position.x, transform.position.y, greenLaneZ);
     }
 
     void Update()
     {
-        // Движение влево-вправо (A/D)
-        float moveX = Input.GetAxisRaw("Horizontal");
-        if (moveX != 0)
+        // Движение по X (клавиатура)
+        float keyboardInput = Input.GetAxisRaw("Horizontal");
+
+        // Если нажата клавиатура, используем её, иначе используем данные от кнопок
+        float finalInput = (keyboardInput != 0) ? keyboardInput : moveInput;
+
+        if (finalInput != 0)
         {
-            Vector3 movement = new Vector3(moveX * moveSpeed * Time.deltaTime, 0f, 0f);
+            Vector3 movement = new Vector3(finalInput * moveSpeed * Time.deltaTime, 0f, 0f);
             transform.Translate(movement);
 
-            // Ограничиваем по краям
             float clampedX = Mathf.Clamp(transform.position.x, minX, maxX);
             transform.position = new Vector3(clampedX, transform.position.y, transform.position.z);
         }
 
-        // Телепортация между рядами (W/S)
-        if (Input.GetKeyDown(KeyCode.W) && CurrentLane == 0)
-        {
-            CurrentLane = 1;
-            TeleportToLane(blueLaneZ);
-        }
-        else if (Input.GetKeyDown(KeyCode.S) && CurrentLane == 1)
-        {
-            CurrentLane = 0;
-            TeleportToLane(greenLaneZ);
-        }
+        // Переключение рядов (клавиатура)
+        if (Input.GetKeyDown(KeyCode.W) && CurrentLane == 0) SwitchLane(true);
+        else if (Input.GetKeyDown(KeyCode.S) && CurrentLane == 1) SwitchLane(false);
     }
 
-    void TeleportToLane(float targetZ)
+    // --- МЕТОДЫ ДЛЯ МОБИЛЬНЫХ КНОПОК ---
+
+    // Установить направление движения (-1 влево, 1 вправо, 0 стоп)
+    public void SetDirection(float direction)
     {
-        // Мгновенно меняем только Z, оставляя X и Y без изменений
-        transform.position = new Vector3(transform.position.x, transform.position.y, targetZ);
+        moveInput = direction;
+    }
+
+    // Переключить ряд (true = назад/синий, false = вперед/зеленый)
+    public void SwitchLane(bool goBack)
+    {
+        if (goBack && CurrentLane == 0)
+        {
+            CurrentLane = 1;
+            transform.position = new Vector3(transform.position.x, transform.position.y, blueLaneZ);
+        }
+        else if (!goBack && CurrentLane == 1)
+        {
+            CurrentLane = 0;
+            transform.position = new Vector3(transform.position.x, transform.position.y, greenLaneZ);
+        }
     }
 }

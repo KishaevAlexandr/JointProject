@@ -44,7 +44,7 @@ public class UIManager : MonoBehaviour
         if (winPanel != null) winPanel.SetActive(false);
         if (losePanel != null) losePanel.SetActive(false);
         if (textCenterMessage != null) textCenterMessage.gameObject.SetActive(false);
-
+        // StartPanel не выключаем, им управляет GameManager
     }
 
     void Update()
@@ -93,14 +93,10 @@ public class UIManager : MonoBehaviour
                     textShield.text = "Щит: готов к использованию";
                 }
             }
-            else
-            {
-                textShield.text = "Щит: ошибка (нет ShieldController)";
-            }
         }
     }
 
-    // --- Методы для Стартового Экрана ---
+    // --- Стартовый экран ---
     public void ShowStartScreen()
     {
         if (startPanel != null) startPanel.SetActive(true);
@@ -112,7 +108,7 @@ public class UIManager : MonoBehaviour
         if (GameManager.Instance != null) GameManager.Instance.StartGame();
     }
 
-    // --- Методы для GameManager ---
+    // --- HUD ---
     public void UpdateRoundText(int round)
     {
         if (textRound != null) textRound.text = "Раунд " + round;
@@ -135,13 +131,12 @@ public class UIManager : MonoBehaviour
         {
             textCenterMessage.text = message;
             textCenterMessage.gameObject.SetActive(true);
-            // Используем Realtime, чтобы сообщение исчезало даже если игра на паузе
             yield return new WaitForSecondsRealtime(duration);
             textCenterMessage.gameObject.SetActive(false);
         }
     }
 
-    // --- МАГАЗИН ---
+    // --- Магазин ---
     public void OpenShop(int completedRound)
     {
         if (shopPanel != null) shopPanel.SetActive(true);
@@ -187,7 +182,7 @@ public class UIManager : MonoBehaviour
         if (GameManager.Instance != null) GameManager.Instance.ContinueToNextRound();
     }
 
-    // --- ЭКРАНЫ ПОБЕДЫ/ПОРАЖЕНИЯ ---
+    // --- Экраны победы/поражения ---
     public void ShowWinScreen()
     {
         if (winPanel != null) winPanel.SetActive(true);
@@ -201,7 +196,14 @@ public class UIManager : MonoBehaviour
 
     public void OnRestartClicked()
     {
-        // Перезагружаем текущую сцену (сбрасывает всю игру)
+        // Сбрасываем улучшения перед перезагрузкой
+        if (UpgradeManager.Instance != null)
+        {
+            Cart cart = FindFirstObjectByType<Cart>();
+            if (cart != null) UpgradeManager.Instance.ResetUpgrades(cart);
+        }
+
+        // Перезагружаем сцену (начиная с 1-го раунда)
         UnityEngine.SceneManagement.SceneManager.LoadScene(
             UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
     }

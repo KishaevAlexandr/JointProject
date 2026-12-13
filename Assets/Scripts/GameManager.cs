@@ -17,7 +17,7 @@ public class GameManager : MonoBehaviour
     public int bombHits = 0;
     public bool isRoundActive = false;
     public bool isInShop = false;
-    public bool isGameStarted = false; // <-- НОВЫЙ ФЛАГ: игра еще не началась
+    public bool isGameStarted = false;
 
     private Cart playerCart;
     private ShieldController playerShield;
@@ -37,12 +37,13 @@ public class GameManager : MonoBehaviour
         playerShield = FindFirstObjectByType<ShieldController>();
         spawner = FindFirstObjectByType<Spawner>();
 
-        if (uiManager != null) uiManager.ShowStartScreen(); // <-- ЭТО ВКЛЮЧАЕТ ПАНЕЛЬ
+        // Показываем стартовый экран
+        if (uiManager != null) uiManager.ShowStartScreen();
     }
 
     void Update()
     {
-        // Если игра не началась или пауза - не тикаем таймер
+        // Таймер тикает только если игра началась, раунд активен и мы не в магазине
         if (!isGameStarted || !isRoundActive || isInShop) return;
 
         currentTime -= Time.deltaTime;
@@ -83,9 +84,14 @@ public class GameManager : MonoBehaviour
             else if (currentRound == 5) bombInterval = 5f;
 
             spawner.bombSpawnInterval = bombInterval;
+            spawner.ResetTimers(); // Сбрасываем таймеры спавна
         }
 
-        if (uiManager != null) uiManager.UpdateRoundText(currentRound);
+        if (uiManager != null)
+        {
+            uiManager.UpdateRoundText(currentRound);
+            uiManager.UpdateBombHits(0, maxBombHits);
+        }
         ShowMessage($"Раунд {currentRound} начался!", 2f);
     }
 
@@ -136,7 +142,10 @@ public class GameManager : MonoBehaviour
     {
         isRoundActive = false;
 
-        if (UpgradeManager.Instance != null) UpgradeManager.Instance.ResetUpgrades(playerCart);
+        // Обнуляем прогресс при поражении
+        if (UpgradeManager.Instance != null && playerCart != null)
+            UpgradeManager.Instance.ResetUpgrades(playerCart);
+
         if (playerCart != null) playerCart.totalCoins = 0;
 
         if (uiManager != null) uiManager.ShowLoseScreen(reason);
